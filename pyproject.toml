@@ -1,0 +1,13 @@
+[project]
+name = "comfyui-dreamina-seedance-offline"
+description = "Offline-ready, memory-guarded ComfyUI custom node pack (comfyui-dreamina-seedance) with zero startup pip/network side effects and preflight RAM/VRAM OOM guards."
+version = "1.0.1"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/allenflux/comfyui-dreamina-seedance-offline"
+
+[tool.comfy]
+PublisherId = "thirdparty"
+DisplayName = "comfyui-dreamina-seedance (Offline)"
+Icon = ""
