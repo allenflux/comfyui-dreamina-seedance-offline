@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-dreamina-seedance-offline"
 description = "Offline-ready, memory-guarded ComfyUI custom node pack (comfyui-dreamina-seedance) with zero startup pip/network side effects and preflight RAM/VRAM OOM guards."
-version = "1.0.1"
+version = "1.0.2"
 dependencies = []
 
 [project.urls]

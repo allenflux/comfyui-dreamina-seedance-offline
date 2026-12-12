@@ -24,6 +24,7 @@ import os
 import requests
 import time
 import folder_paths
+from urllib.parse import urlsplit
 
 import cv2
 import torch
@@ -48,13 +49,22 @@ BASE_URL = ENV_CONFIG.get("DREAMINA_BASE_URL", os.environ.get("DREAMINA_BASE_URL
 GET_TASK_URL = f"{BASE_URL}/api/v1/x0api/gptproto/get_task" if BASE_URL else ""
 UPLOAD_URL = f"{BASE_URL}/api/v1/file/upload" if BASE_URL else ""
 
-def _require_dreamina_url(var_name: str, value: str, purpose: str) -> str:
-    """脱敏配置缺省校验：未配置必填接口地址时立即抛出明确中文报错。"""
+def _require_dreamina_url(var_name: str, value: str, purpose: str, *, node_input: bool = False) -> str:
+    """检查所选服务地址并报告正确的配置入口。"""
     cleaned = (value or "").strip().rstrip("/")
-    if not cleaned:
+    try:
+        parsed = urlsplit(cleaned)
+        valid = parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        valid = False
+    if not valid:
+        source = (
+            f"请在节点中填写 `{var_name}`，例如 `https://dreamina.example.com`。"
+            if node_input else
+            f"请在节点目录 `.env` 或进程环境中设置 `{var_name}=https://dreamina.example.com`。"
+        )
         raise ValueError(
-            f"[comfyui-dreamina-seedance] 缺少必填配置 `{var_name}`（用途：{purpose}，原内网默认地址已脱敏移除）。"
-            f"请在节点目录 `.env` 文件或运行环境变量中设置 `{var_name}=https://<your-host>` 后重试。"
+            f"[comfyui-dreamina-seedance] `{var_name}` 缺失或无效。{purpose}需要 HTTP(S) 服务地址。{source}"
         )
     return cleaned
 
@@ -183,7 +193,7 @@ class DreaminaSeedanceBase:
             filename = f"{prefix}_{task_id[-8:]}_{int(time.time())}.mp4"
             filepath = os.path.join(output_dir, filename)
 
-            print(f"📥 开始下载视频: {video_url}")
+            print("📥 开始下载视频")
             resp = requests.get(video_url, timeout=60, stream=True)
             resp.raise_for_status()
 
@@ -194,7 +204,7 @@ class DreaminaSeedanceBase:
             print(f"✅ 视频已保存至: {filepath}")
             return filepath
         except Exception as e:
-            print(f"⚠️ 下载失败: {e}")
+            print(f"⚠️ 视频下载失败（{type(e).__name__}）。")
             return ""
 
     def download_audio(self, audio_url, task_id, prefix="dreamina_audio"):
@@ -203,7 +213,7 @@ class DreaminaSeedanceBase:
             filename = f"{prefix}_{task_id[-8:]}_{int(time.time())}.wav"
             filepath = os.path.join(output_dir, filename)
 
-            print(f"🎵 开始下载音频: {audio_url}")
+            print("🎵 开始下载音频")
             resp = requests.get(audio_url, timeout=60, stream=True)
             resp.raise_for_status()
 
@@ -214,7 +224,7 @@ class DreaminaSeedanceBase:
             print(f"✅ 音频已保存至: {filepath}")
             return filepath
         except Exception as e:
-            print(f"⚠️ 音频下载失败: {e}")
+            print(f"⚠️ 音频下载失败（{type(e).__name__}）。")
             return ""
 
 
@@ -251,7 +261,12 @@ class DreaminaSeedanceTextToVideo(DreaminaSeedanceBase):
                        generate_audio, camera_fixed, seed, poll_interval, max_wait_time,
                        negative_prompt="", use_env_url=True):
         final_base = (BASE_URL or os.environ.get("DREAMINA_BASE_URL", "")).strip().rstrip("/") if use_env_url else (base_url or "").strip().rstrip("/")
-        final_base = _require_dreamina_url("DREAMINA_BASE_URL（或关闭 use_env_url 并填写节点参数 base_url）", final_base, "提交文生视频任务")
+        final_base = _require_dreamina_url(
+            "DREAMINA_BASE_URL" if use_env_url else "base_url",
+            final_base,
+            "提交文生视频任务",
+            node_input=not use_env_url,
+        )
         submit_url = f"{final_base}/api/v1/x0api/dreamina-seedance-2-0-fast-260128/text-to-video"
         _poll_task_url = f"{final_base}/api/v1/x0api/gptproto/get_task"
 
@@ -409,10 +424,10 @@ class DreaminaSeedanceImageToVideo(DreaminaSeedanceBase):
             )
 
         image_input = str(image_url).strip()
-        print(f"🖼️ image_url: {image_input[:100]}")
+        print("🖼️ 已提供图生视频输入")
 
         if audio_url:
-            print(f"🎵 audio_url 已连接: {str(audio_url)[:100]}（当前版本暂不使用）")
+            print("🎵 audio_url 已连接（当前版本暂不使用）")
 
         submit_url = f"{final_base}/api/v1/x0api/dreamina-seedance-2-0-fast-260128/img-to-video"
 
@@ -437,7 +452,7 @@ class DreaminaSeedanceImageToVideo(DreaminaSeedanceBase):
         }
 
         try:
-            print(f"🚀 提交 img-to-video 任务 | image_url: {image_input[:100]}...")
+            print("🚀 提交 img-to-video 任务")
             response = requests.post(submit_url, headers=headers, json=payload, timeout=60)
             result = response.json()
             inner_data = deep_get_data(result)
@@ -706,7 +721,7 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
         if result.get("success"):
             data = result["data"]
             return data.get("accessToken", ""), data.get("user", {}).get("id", "")
-        raise Exception(f"获取 Token 失败: {result.get('error', {}).get('message', result)}")
+        raise RuntimeError(f"获取 Token 失败（HTTP {resp.status_code}）。请检查 FRW_API_KEY 和 DREAMINA_UPLOAD_BASE_URL。")
 
     def _ensure_token(self, api_key):
         """
@@ -800,10 +815,10 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
         cache = self._load_image_cache()
         if img_hash in cache:
             cached_url = cache[img_hash]
-            print(f"🖼️ 图片已在缓存中，跳过上传: {cached_url[:80]}...")
+            print("🖼️ 图片已在缓存中，跳过上传")
             return cached_url
 
-        print(f"📤 上传图片 | hash={img_hash} | token长度={len(access_token)} | user_id={user_id[:20]}...")
+        print("📤 上传图片")
 
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
             temp_path = tmp.name
@@ -832,7 +847,7 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                 result = resp.json()
                 if result.get("success"):
                     file_url = result.get("data", {}).get("fileURL", "")
-                    print(f"✅ 图片上传成功: {file_url[:100]}")
+                    print("✅ 图片上传成功")
                     # 写入缓存
                     cache = self._load_image_cache()
                     cache[img_hash] = file_url
@@ -846,7 +861,7 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                     headers["Authorization"] = f"Bearer {new_token}"
                     headers["X-User-ID"] = str(new_user_id)
                     continue
-                print(f"⚠️ 上传失败: {result}")
+                print(f"⚠️ 上传失败（HTTP {resp.status_code}）。")
                 return ""
             except Exception as e:
                 err_str = str(e)
@@ -878,7 +893,7 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
         # 优先使用 image_url，其次上传 IMAGE tensor
         if image_url and str(image_url).strip():
             image_url = str(image_url).strip()
-            print(f"🖼️ 使用 image_url: {image_url[:100]}")
+            print("🖼️ 使用已提供的 image_url")
         else:
             if isinstance(image, torch.Tensor):
                 image_tensor = image[0] if image.dim() == 4 else image
@@ -935,23 +950,15 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                 "请在节点目录 `.env` 文件或运行环境变量中设置 `FRW_API_KEY=<your-real-key>` 后重试。"
             )
         api_key = str(api_key).strip()
-        print(f"🔑 任务提交 api_key: {api_key[:10]}... (长度={len(api_key)})")
 
         headers = {
             "accept": "application/json",
             "content-type": "application/json",
             "X-Api-Key": api_key,
         }
-        # 打印完整 curl 命令方便调试
-        import json as _json
-        _payload_str = _json.dumps(payload, ensure_ascii=False)
-        print(f"🔍 curl '{submit_url}' \\")
-        for _k, _v in headers.items():
-            print(f"  -H '{_k}: {_v}' \\")
-        print(f"  --data-raw '{_payload_str}'")
 
         try:
-            print(f"🚀 提交 Seedance 2.0 任务 | image_url: {image_url[:80]}...")
+            print("🚀 提交 Seedance 2.0 任务")
             result = None
             for attempt in range(4):
                 if attempt > 0:
@@ -963,14 +970,14 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                     resp = requests.post(submit_url, headers=headers, json=payload, timeout=60)
                     if resp.status_code in (200, 201):
                         result = resp.json()
-                        print(f"📋 提交响应(attempt {attempt+1}): {result}")
+                        print(f"📋 任务提交返回 HTTP {resp.status_code}（第 {attempt+1} 次请求）。")
                         break
                     elif resp.status_code in (502, 503, 504):
                         print(f"   ⚠️ HTTP {resp.status_code}，准备重试...")
                         continue
                     else:
                         result = resp.json()
-                        print(f"📋 提交响应(attempt {attempt+1}): {result}")
+                        print(f"📋 任务提交返回 HTTP {resp.status_code}（第 {attempt+1} 次请求）。")
                         break
                 except Exception as e:
                     # SSL EOF / 连接错误也需要重试
@@ -1024,7 +1031,7 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                     status_data = status_resp.json()
                     status_info = status_data.get("data", {}) or status_data
                     status = str(status_info.get("status", "")).lower()
-                    print(f"⌛ 状态解析: status='{status}' | status_info keys={list(status_info.keys())} | raw={status_data}")
+                    print(f"⌛ 任务状态 {status!r}。")
 
                     if status in finish_status:
                         # 优先从 results 数组取（FRW 新接口），再从 outputs 取
@@ -1033,12 +1040,10 @@ class DreaminaSeedance20ImageToVideo(DreaminaSeedanceBase):
                             video_url = results[0].get("url") if isinstance(results[0], dict) else None
                             mime = results[0].get("mimeType", "") if isinstance(results[0], dict) else ""
                             audio_url = results[1].get("url") if len(results) > 1 and isinstance(results[1], dict) else None
-                            print(f"   从 results 取到 video_url: {video_url}")
                         else:
                             outputs = status_info.get("outputs", {})
                             video_url = outputs.get("videoUrl") or outputs.get("url")
                             audio_url = outputs.get("audioUrl")
-                            print(f"   从 outputs 取到 video_url: {video_url}")
                         audio_local = ""
 
                         if video_url:
