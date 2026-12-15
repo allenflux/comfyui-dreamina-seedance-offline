@@ -1,42 +1,74 @@
-<h1 align="center"><img width="100%" src="docs-cn/art/header.svg" alt="Dreamina Seedance · 通过在线服务将文字或图片转为视频"></h1>
+# Dreamina Seedance
 
-<p align="center"><a href="#catalog"><img src="docs-cn/art/catalog.svg" alt="节点索引" width="144"></a>　<a href="#install"><img src="docs-cn/art/setup.svg" alt="安装指南" width="144"></a></p>
+简体中文 · [English](README.en.md)
 
-通过 Dreamina 服务提交文生视频或图生视频任务。文生视频在 `base_url` 填写服务地址。图生视频可按入口选择图片链接或直接接入 `IMAGE`，生成后可取出帧序列、帧率和音频。
+## 简介
 
-## 使用示例
+通过 Dreamina 在线服务把文字或图片生成视频。节点在 ComfyUI 内提交任务，完成后可把画面和音频交给后续节点。
 
-![设置文生视频服务地址 → 输入场景描述 → 指定时长并提交 → 获取视频帧与帧率](docs-cn/art/workflow.svg)
+**主要功能**
+
+- 以文字、图片链接或画布上的图像作为输入
+- 文生视频支持 720p、1080p 和固定镜头
+- 分别返回画面、帧数、帧率、状态和音频
+
+<details>
+<summary>常用参数的可选值</summary>
+
+- [🌊 Dreamina Seedance 2.0 (文生视频)](#node-2) · `aspect_ratio`  
+  `16:9` · `9:16` · `1:1` · `4:3` · `3:4`
+- [🌊 Dreamina Seedance 2.0 (文生视频)](#node-2) · `resolution`  
+  `720p` · `1080p`
+
+</details>
+
+<a name="catalog"></a>
+
+[查看全部 3 个节点及接线图](#ports)
+
+## 示例
+
+<details>
+<summary>用文字描述生成视频</summary>
+
+相关节点　[🌊 Dreamina Seedance 2.0 (文生视频)](#node-2)
+
+![用文字描述生成视频](docs-cn/art/workflow.svg)
+
+![🌊 Dreamina Seedance 2.0 (文生视频) 接线图](docs-cn/art/node-002.svg)
+
+</details>
+
+## ComfyUI 工作流
+
+在画布上添加 [🌊 Dreamina Seedance 2.0 (文生视频)](#node-2)。
+
+填写服务地址和画面描述，选择画幅、时长与分辨率。生成完成后，将返回的帧序列与帧率一起接入视频合成节点。
+
+文生视频开启 `use_env_url` 时读取 `DREAMINA_BASE_URL`，关闭时填写 `base_url`。`DreaminaSeedanceImageToVideo` 读取 `DREAMINA_BASE_URL`。2.0 图生视频需要 `DREAMINA_TASK_BASE_URL` 和 `FRW_API_KEY`，上传本地图片还需 `DREAMINA_UPLOAD_BASE_URL`。
 
 <a name="install"></a>
 
-## 安装与定位
+## 安装
 
-接口参考版本 **1.0.6**　·　**3** 个节点　·　部署基线 **Linux x86_64 / Python 3.12 / ComfyUI 0.48.1**
-
-配置好对应的 Registry 后，执行以下命令。`--no-deps` 会跳过依赖安装，运行时使用镜像和包内提供的依赖。
+先安装 [ComfyUI](https://github.com/Comfy-Org/ComfyUI) 和 `comfy-cli`，将 CLI 指向提供此版本的 Registry。
 
 ```bash
 comfy node install comfyui-dreamina-seedance-offline@1.0.6 --mode local --no-deps --exit-on-fail
 ```
 
-重启 ComfyUI 后，在画布上双击并搜索 **🌊 Dreamina Seedance 2.0 (图生视频)**。导入 API 工作流时，用下表中的 `class_type` 核对节点标识。
+`--no-deps` 会跳过依赖安装，运行时使用镜像和包中已有的依赖。重启 ComfyUI 后，双击画布搜索 `🌊 Dreamina Seedance 2.0 (文生视频)`。
 
-<a name="catalog"></a>
+参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.48.1。
 
-## 节点索引
+<a name="ports"></a>
 
-点击节点名查看接线图。实线表示必填输入或输出，虚线表示可选输入。`COMBO` 表示下拉选择。端口较多时，图中每组展示前四项，完整顺序见图下方的表格。
-
-| 节点接线图 | 工作流 class_type | 必填 / 可选 | 输出类型 |
-|:---|:---|---:|:---|
-| [🌊 Dreamina Seedance 2.0 (图生视频)](#node-1) | `DreaminaSeedanceImageToVideo` | 10 / 3 | `IMAGE` · `INT` · `FLOAT` … |
-| [🌊 Dreamina Seedance 2.0 (文生视频)](#node-2) | `DreaminaSeedanceTextToVideo` | 10 / 2 | `IMAGE` · `INT` · `FLOAT` … |
-| [🌊 Seedance 2.0 (FRW图生视频)](#node-3) | `DreaminaSeedance20ImageToVideo` | 8 / 2 | `IMAGE` · `INT` · `FLOAT` … |
+## 参数与接线图
 
 <a name="node-1"></a>
 
-### 🌊 Dreamina Seedance 2.0 (图生视频)
+<details>
+<summary>🌊 Dreamina Seedance 2.0 (图生视频)</summary>
 
 工作流标识 `DreaminaSeedanceImageToVideo`　·　菜单 `Video Generation/Dreamina`
 
@@ -65,9 +97,12 @@ comfy node install comfyui-dreamina-seedance-offline@1.0.6 --mode local --no-dep
 
 可作为工作流执行终点。
 
+</details>
+
 <a name="node-2"></a>
 
-### 🌊 Dreamina Seedance 2.0 (文生视频)
+<details>
+<summary>🌊 Dreamina Seedance 2.0 (文生视频)</summary>
 
 工作流标识 `DreaminaSeedanceTextToVideo`　·　菜单 `Video Generation/Dreamina`
 
@@ -95,9 +130,12 @@ comfy node install comfyui-dreamina-seedance-offline@1.0.6 --mode local --no-dep
 
 可作为工作流执行终点。
 
+</details>
+
 <a name="node-3"></a>
 
-### 🌊 Seedance 2.0 (FRW图生视频)
+<details>
+<summary>🌊 Seedance 2.0 (FRW图生视频)</summary>
 
 工作流标识 `DreaminaSeedance20ImageToVideo`　·　菜单 `dreamina/seedance`
 
@@ -123,13 +161,13 @@ comfy node install comfyui-dreamina-seedance-offline@1.0.6 --mode local --no-dep
 
 可作为工作流执行终点。
 
-## 参考资料
+</details>
 
-[打包说明](PACKAGING.md)　 / 　[原版说明](#original)
+---
+
+[打包说明](PACKAGING.md)
 
 <a name="original"></a>
-
-## 原版说明
 
 <details>
 <summary>展开查看原有文档、来源与版本说明</summary>
